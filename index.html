@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>圍棋打入及對攻（電子書打譜版）</title>
+<style>
+:root{--ink:#243044;--accent:#e3350d;--yellow:#ffcb05;--blue:#2a75bb;--card:#fffdf4;--muted:#667085}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"PingFang HK","Microsoft JhengHei",sans-serif;color:var(--ink);
+background:linear-gradient(180deg,#aee3ff 0,#dff6d8 45%,#fff7cf 100%);min-height:100vh}
+header{padding:14px 16px 8px;text-align:center}
+h1{margin:4px 0;font-size:26px;letter-spacing:1px}
+.sub{color:#42526b;font-size:14px}
+.ball{display:inline-block;width:22px;height:22px;border-radius:50%;vertical-align:-4px;margin-right:6px;
+background:linear-gradient(180deg,#ee1515 47%,#222 47%,#222 53%,#fff 53%);border:2px solid #222;position:relative}
+.ball:after{content:"";position:absolute;left:50%;top:50%;width:7px;height:7px;background:#fff;border:2px solid #222;border-radius:50%;transform:translate(-50%,-50%)}
+nav{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:8px}
+button{font:inherit;border:2px solid #243044;background:#fff;border-radius:999px;padding:7px 14px;cursor:pointer;box-shadow:0 2px 0 #243044}
+button:active{transform:translateY(2px);box-shadow:none}
+button.on{background:var(--yellow);font-weight:700}
+button:disabled{opacity:.45;cursor:default}
+main{max-width:920px;margin:0 auto;padding:8px 14px 40px}
+.card{background:var(--card);border:2px solid #243044;border-radius:18px;padding:16px;margin:10px 0;box-shadow:0 4px 0 rgba(36,48,68,.25)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>*{margin:2px 0}
+select,input[type=search],input[type=number]{font:inherit;padding:7px 10px;border:2px solid #243044;border-radius:999px;background:#fff;max-width:100%}
+#pageText{white-space:pre-wrap;line-height:1.9;background:#fff;border-radius:12px;padding:16px;border:1px solid #e5ddc0}
+#pageText a{color:var(--blue);font-weight:700;text-decoration:none}
+.muted{color:var(--muted);font-size:14px}
+.figgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.figbtn{text-align:left;border-radius:14px;padding:10px;line-height:1.5}
+.tag{display:inline-block;font-size:12px;background:#ffe9a8;border:1px solid #d9a400;border-radius:999px;padding:0 8px;margin-left:4px}
+.tag.done{background:#c9f2c9;border-color:#4caf50}
+#boardWrap{text-align:center}
+svg{max-width:100%;height:auto;background:#f3d9a4;border:3px solid #8a5a2b;border-radius:8px;touch-action:manipulation}
+.companion{font-size:17px}
+.companion .face{font-size:34px;display:inline-block;animation:bob 1.6s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+.squad{font-size:22px;letter-spacing:4px;text-align:center}
+.result{border-bottom:1px dashed #ccc;padding:8px 2px;cursor:pointer}
+input[type=range]{flex:1;min-width:120px}
+footer{text-align:center;color:#42526b;font-size:13px;padding:0 16px 30px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<header>
+<h1><span class="ball"></span>圍棋打入及對攻</h1>
+<div class="sub">趙余宏 著・電子書打譜版・全書 313 頁・517 幅圖直接打譜</div>
+<div class="companion" id="companion"></div>
+</header>
+<nav>
+<button id="tabRead" class="on">📖 閱讀</button>
+<button id="tabFigs">♟️ 棋圖列表</button>
+<button id="tabReplay">▶️ 打譜</button>
+<button id="soundBtn" title="落子聲音開關">🔊</button>
+</nav>
+<main>
+<section id="viewRead">
+ <div class="card">
+  <div class="row">
+   <select id="chapterSel" aria-label="章節"></select>
+   <button id="prevPage">上一頁</button>
+   <span id="pageInfo"></span>
+   <button id="nextPage">下一頁</button>
+   <input type="number" id="pageJump" min="1" max="313" style="width:80px" aria-label="跳頁">
+   <button id="jumpBtn">跳頁</button>
+   <button id="fontDown">A−</button><button id="fontUp">A＋</button>
+  </div>
+  <div class="row">
+   <input type="search" id="searchBox" placeholder="全書搜尋（繁簡皆可）" style="flex:1;min-width:180px">
+   <button id="searchBtn">搜尋</button>
+  </div>
+  <div id="searchResults"></div>
+ </div>
+ <div class="card"><div id="pageText"></div></div>
+ <div class="card"><h3>本頁附近棋圖（撳入去打譜）</h3><div class="figgrid" id="pageFigs"></div></div>
+</section>
+
+<section id="viewFigs" class="hidden">
+ <div class="card">
+  <div class="squad" id="squad"></div>
+  <div class="row">
+   <select id="figChapter">
+    <option value="0">全部章節</option><option value="1">第一章 打入的基本知識</option>
+    <option value="2">第二章 打入的急所</option><option value="3">第三章 角邊部常見打入基本型</option>
+    <option value="4">第四章 實戰打入問答</option>
+   </select>
+   <input type="search" id="figSearch" placeholder="搜尋圖號，如 1-25">
+   <span class="muted" id="figCount"></span>
+  </div>
+  <div class="figgrid" id="figGrid" style="margin-top:10px"></div>
+  <div class="row" style="margin-top:10px">
+   <button id="figPrev">上一版</button><span id="figPageInfo"></span><button id="figNext">下一版</button>
+  </div>
+ </div>
+</section>
+
+<section id="viewReplay" class="hidden">
+ <div class="card">
+  <div class="row"><h3 id="figTitle" style="margin:0"></h3><span id="figTags"></span>
+   <button id="backToText">返去原文</button><button id="prevFig">上一幅</button><button id="nextFig">下一幅</button></div>
+  <p class="muted" id="figComment"></p>
+  <div id="boardWrap"></div>
+  <p id="moveInfo" style="text-align:center;font-weight:700"></p>
+  <div class="row" style="justify-content:center">
+   <button id="toStart">⏮ 開頭</button><button id="stepBack">◀ 上一手</button>
+   <button id="stepFwd">下一手 ▶</button><button id="toEnd">最後 ⏭</button>
+   <button id="autoBtn">自動播放</button>
+   <select id="speedSel"><option value="1400">慢</option><option value="900" selected>中</option><option value="450">快</option></select>
+  </div>
+  <div class="row"><span>手順</span><input type="range" id="stepRange" min="0" value="0"><span id="stepLabel"></span></div>
+ </div>
+ <div class="card">
+  <h3>自己變化打譜</h3>
+  <p class="muted">由目前棋形分支，自己黑白落子研究；變化會保存喺呢部裝置，隨時返去書本手順。</p>
+  <div class="row">
+   <button id="freeBtn">自由變化</button>
+   <button id="freeColor" class="hidden">下一手：黑</button>
+   <button id="freeUndo" class="hidden">悔棋</button>
+   <button id="freeClear" class="hidden">清除變化</button>
+   <button id="freeExit" class="hidden">返書本手順</button>
+   <span id="freeInfo" class="muted"></span>
+  </div>
+  <h3>自動推演</h3>
+  <p class="muted">由目前棋形按棋理啟發式推演（提子、打吃、救子、連接、佔要點），只作參考，唔係職業 AI，書本手順先係最權威。</p>
+  <div class="row">
+   <select id="deductN"><option value="10">推演 10 手</option><option value="20">推演 20 手</option></select>
+   <button id="deductBtn">自動推演</button>
+   <button id="deductPause" class="hidden">暫停</button>
+   <button id="deductBack" class="hidden">推演上一手</button>
+   <button id="deductFwd" class="hidden">推演下一手</button>
+   <button id="deductSave" class="hidden">保存推演入自己變化</button>
+   <button id="deductStop" class="hidden">停止推演</button>
+   <span id="deductInfo" class="muted"></span>
+  </div>
+ </div>
+</section>
+</main>
+<footer>《圍棋打入及對攻》趙余宏・北京體育大學出版社。圖2-22、圖3-5 原圖手順不完整；圖2-23 及低信心圖標「待核對」；無編號手順嘅圖標「局面圖」。進度同自己變化保存喺本機瀏覽器。</footer>
+<script src="data.js"></script>
+<script>
+const D=window.BOOK_DATA, $=id=>document.getElementById(id);
+const COMP=[['⚡','比卡超'],['🌱','奇異種子'],['🔥','小火龍'],['💧','車厘龜'],['🦊','伊貝'],['🎈','波波球'],['😴','卡比獸'],['👻','耿鬼'],['🧬','夢夢']];
+const store={get(k,d){try{const v=localStorage.getItem('chessbook.'+k);return v?JSON.parse(v):d}catch(e){return d}},
+ set(k,v){try{localStorage.setItem('chessbook.'+k,JSON.stringify(v))}catch(e){}}};
+let page=store.get('page',7), font=store.get('font',18), soundOn=store.get('sound',true);
+let completed=new Set(store.get('completed',[]));
+let figIdx=Math.min(store.get('figIdx',0),D.figures.length-1), step=0, autoTimer=null;
+let mode='book'; // book | free | deduct
+let free=null;   // {baseStep,moves:[[color,r,c]],board,ko,next}
+let deduct=null; // {base:{board,ko,next,fromFree},moves:[{color,r,c,reason}],shown,playing,timer}
+function companion(i,msg){const c=COMP[((i%9)+9)%9];$('companion').innerHTML='<span class="face">'+c[0]+'</span> '+c[1]+' 陪你'+(msg||'讀書打譜')+'！';}
+$('squad').textContent=COMP.map(c=>c[0]).join('');
+/* ---------- sound ---------- */
+let AC=null;
+function stoneSound(capture){ if(!soundOn)return;
+ try{ AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+  if(AC.state==='suspended')AC.resume();
+  const t=AC.currentTime;
+  const click=(dt,f,g)=>{const o=AC.createOscillator(),gn=AC.createGain();
+   o.type='sine';o.frequency.setValueAtTime(f,t+dt);o.frequency.exponentialRampToValueAtTime(f*0.45,t+dt+0.07);
+   gn.gain.setValueAtTime(g,t+dt);gn.gain.exponentialRampToValueAtTime(0.001,t+dt+0.09);
+   o.connect(gn).connect(AC.destination);o.start(t+dt);o.stop(t+dt+0.1);};
+  click(0,1900,0.5); click(0.012,950,0.35);
+  if(capture){click(0.09,1500,0.4);click(0.16,1200,0.3);}
+ }catch(e){}
+}
+function updSound(){$('soundBtn').textContent=soundOn?'🔊':'🔇';}
+$('soundBtn').onclick=()=>{soundOn=!soundOn;store.set('sound',soundOn);updSound();if(soundOn)stoneSound(false);};
+updSound();
+/* ---------- board logic ---------- */
+const fig=()=>D.figures[figIdx];
+function emptyBoard(f){return Array.from({length:f.rows},()=>Array(f.cols).fill(0));}
+function initBoard(f){const b=emptyBoard(f);f.b.forEach(([r,c])=>b[r][c]=1);f.w.forEach(([r,c])=>b[r][c]=2);return b;}
+function neighbors(f,r,c){const o=[];if(r>0)o.push([r-1,c]);if(r<f.rows-1)o.push([r+1,c]);if(c>0)o.push([r,c-1]);if(c<f.cols-1)o.push([r,c+1]);return o;}
+function group(f,b,r,c){const col=b[r][c],seen=new Set(),st=[[r,c]],stones=[],libs=new Set();
+ while(st.length){const [x,y]=st.pop(),k=x+','+y;if(seen.has(k))continue;seen.add(k);stones.push([x,y]);
+  for(const [nx,ny] of neighbors(f,x,y)){if(b[nx][ny]===0)libs.add(nx+','+ny);else if(b[nx][ny]===col&&!seen.has(nx+','+ny))st.push([nx,ny]);}}
+ return {stones,libs};}
+// returns {board,captured,ko} or null if illegal (occupied/suicide/ko)
+function play(f,b,color,r,c,ko){
+ if(b[r][c]!==0)return null;
+ if(ko&&ko[0]===r&&ko[1]===c)return null;
+ const nb=b.map(row=>row.slice()),me=color==='B'?1:2,opp=3-me;
+ nb[r][c]=me;let captured=0,capStone=null;
+ for(const [nx,ny] of neighbors(f,r,c)){if(nb[nx][ny]===opp){const g=group(f,nb,nx,ny);
+  if(g.libs.size===0){captured+=g.stones.length;capStone=g.stones[0];g.stones.forEach(([x,y])=>nb[x][y]=0);}}}
+ if(group(f,nb,r,c).libs.size===0)return null;
+ const newKo=(captured===1&&group(f,nb,r,c).stones.length===1&&group(f,nb,r,c).libs.size===1)?capStone:null;
+ return {board:nb,captured,ko:newKo};
+}
+function bookState(f,upto){let b=initBoard(f),ko=null,last=null,captured=0;
+ for(let i=0;i<upto&&i<f.moves.length;i++){const [n,col,r,c]=f.moves[i];
+  const res=play(f,b,col,r,c,null); // book line: ignore ko ban for replay fidelity
+  if(res){b=res.board;ko=res.ko;captured=res.captured;}else{b[r][c]=col==='B'?1:2;captured=0;}
+  last={n,col,r,c,captured};}
+ return {board:b,ko,last};
+}
+function nextColorBook(f,upto){ if(upto<f.moves.length)return f.moves[upto][1];
+ if(f.moves.length)return f.moves[f.moves.length-1][1]==='B'?'W':'B';
+ return f.first||'B';}
+/* ---------- rendering board ---------- */
+function renderBoard(board,lastPos,moveNums){
+ const f=fig(),cell=30,pad=26,W=pad*2+(f.cols-1)*cell,H=pad*2+(f.rows-1)*cell;
+ const X=c=>pad+c*cell,Y=r=>pad+r*cell;let s='';
+ s+='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+f.id+' 棋盤">';
+ for(let r=0;r<f.rows;r++)s+='<line x1="'+X(0)+'" y1="'+Y(r)+'" x2="'+X(f.cols-1)+'" y2="'+Y(r)+'" stroke="#8a5a2b" stroke-width="1"/>';
+ for(let c=0;c<f.cols;c++)s+='<line x1="'+X(c)+'" y1="'+Y(0)+'" x2="'+X(c)+'" y2="'+Y(f.rows-1)+'" stroke="#8a5a2b" stroke-width="1"/>';
+ // edges: real board edge thick, crop edge faded dashed
+ const e=f.edges,edge=(x1,y1,x2,y2,real)=>'<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+(real?'#5d3a14':'#c9a86a')+'" stroke-width="'+(real?4:2)+'"'+(real?'':' stroke-dasharray="5 4"')+'/>';
+ s+=edge(X(0),Y(0),X(f.cols-1),Y(0),e.top)+edge(X(0),Y(f.rows-1),X(f.cols-1),Y(f.rows-1),e.bottom)
+   +edge(X(0),Y(0),X(0),Y(f.rows-1),e.left)+edge(X(f.cols-1),Y(0),X(f.cols-1),Y(f.rows-1),e.right);
+ // hoshi from absolute origin
+ for(let r=0;r<f.rows;r++)for(let c=0;c<f.cols;c++){
+  const ar=f.origin[0]+r,ac=f.origin[1]+c;
+  if([3,9,15].includes(ar)&&[3,9,15].includes(ac)&&board[r][c]===0)
+   s+='<circle cx="'+X(c)+'" cy="'+Y(r)+'" r="4" fill="#5d3a14"/>';}
+ const markerAt={};f.markers.forEach(([lab,r,c])=>markerAt[r+','+c]=lab);
+ for(let r=0;r<f.rows;r++)for(let c=0;c<f.cols;c++){const v=board[r][c];
+  if(v){s+='<circle cx="'+X(c)+'" cy="'+Y(r)+'" r="'+(cell*0.47)+'" fill="'+(v===1?'#1a1a1a':'#fff')+'" stroke="#333" stroke-width="1.2"/>';
+   const num=moveNums&&moveNums[r+','+c];
+   if(num)s+='<text x="'+X(c)+'" y="'+(Y(r)+4)+'" text-anchor="middle" font-size="11" font-weight="700" fill="'+(v===1?'#fff':'#111')+'">'+num+'</text>';
+   else if(markerAt[r+','+c]==='△')s+='<text x="'+X(c)+'" y="'+(Y(r)+5)+'" text-anchor="middle" font-size="13" fill="'+(v===1?'#ffcb05':'#e3350d')+'">△</text>';
+  }else if(markerAt[r+','+c]){
+   s+='<text x="'+X(c)+'" y="'+(Y(r)+6)+'" text-anchor="middle" font-size="16" font-weight="700" fill="#b3001b">'+markerAt[r+','+c]+'</text>';}
+  if(lastPos&&lastPos[0]===r&&lastPos[1]===c)
+   s+='<circle cx="'+X(c)+'" cy="'+Y(r)+'" r="'+(cell*0.30)+'" fill="none" stroke="#e3350d" stroke-width="2.5"/>';
+  s+='<circle class="pt" data-r="'+r+'" data-c="'+c+'" cx="'+X(c)+'" cy="'+Y(r)+'" r="'+(cell*0.5)+'" fill="transparent" style="cursor:pointer"/>';
+ }
+ s+='</svg>';
+ $('boardWrap').innerHTML=s;
+ document.querySelectorAll('#boardWrap .pt').forEach(el=>el.addEventListener('click',()=>boardClick(+el.dataset.r,+el.dataset.c)));
+}
+function moveNumMap(f,upto){const m={};for(let i=0;i<upto;i++){const [n,col,r,c]=f.moves[i];m[r+','+c]=n;}return m;}
+function figLabels(f){const t=[];
+ if(!f.moves.length)t.push('局面圖');
+ if(f.id==='圖2-22'||f.id==='圖3-5')t.push('原圖手順不完整');
+ if(f.id==='圖2-23'||f.conf==='low')t.push('待核對');
+ if(completed.has(f.id))t.push('已打完 ✓');
+ const v=store.get('var.'+f.id,null);if(v&&v.moves.length)t.push('自己變化 '+v.moves.length+' 手');
+ return t;}
+/* ---------- views ---------- */
+function show(view){['Read','Figs','Replay'].forEach(v=>{
+ $('view'+v).classList.toggle('hidden',v!==view);
+ $('tab'+v).classList.toggle('on',v===view);});
+ if(view!=='Replay')stopAuto();}
+$('tabRead').onclick=()=>show('Read');
+$('tabFigs').onclick=()=>{show('Figs');renderFigList();};
+$('tabReplay').onclick=()=>{show('Replay');renderReplay();};
+/* ---------- reading ---------- */
+const chapSel=$('chapterSel');
+D.chapters.forEach((c,i)=>{const o=document.createElement('option');o.value=c.page;o.textContent=c.title;chapSel.appendChild(o);});
+chapSel.onchange=()=>{page=+chapSel.value;renderPage();};
+const S2T={'围':'圍','图':'圖','对':'對','攻':'攻','打':'打','入':'入','时':'時','机':'機','选':'選','点':'點','应':'應','与':'與','较':'較','边':'邊','实':'實','战':'戰','问':'問','节':'節','章':'章','气':'氣','紧':'緊','扑':'撲','倒':'倒','脱':'脫','靴':'靴','双':'雙','导':'導','致':'致','间':'間','接':'接','击':'擊','借':'借','围':'圍','线':'線','杀':'殺','争':'爭','胜':'勝','负':'負','领':'領','土':'土','联':'聯','络':'絡','坏':'壞','这':'這','个':'個','为':'為','么':'麼','后':'後','来':'來','说':'說','过':'過','还':'還','进':'進','远':'遠','运':'運','动':'動','开':'開','关':'關','门':'門','问':'問','间':'間','闻':'聞','阅':'閱','队':'隊','阳':'陽','阴':'陰','阶':'階','际':'際','陆':'陸','陈':'陳','难':'難','双':'雙','鸡':'雞','书':'書','长':'長','门':'門','马':'馬','龙':'龍','龟':'龜','华':'華','国':'國','万':'萬','东':'東','车':'車','无':'無','气':'氣','现':'現','观':'觀','规':'規','视':'視','觉':'覺','解':'解','计':'計','认':'認','让':'讓','议':'議','论':'論','设':'設','访':'訪','证':'證','评':'評','识':'識','词':'詞','试':'試','诚':'誠','话':'話','询':'詢','该':'該','详':'詳','语':'語','误':'誤','说':'說','请':'請','读':'讀','谁':'誰','调':'調','谈':'談','谢':'謝','边':'邊','达':'達','选':'選','适':'適','逃':'逃','逆':'逆','选':'選','逻':'邏','遗':'遺','邓':'鄧','邮':'郵','邻':'鄰','释':'釋','里':'里','鉴':'鑒','长':'長','门':'門','闪':'閃','闭':'閉','问':'問','闯':'闖','闲':'閒','间':'間','闷':'悶','闸':'閘','闹':'鬧','闻':'聞','阅':'閱'};
+function toTrad(q){return q.split('').map(ch=>S2T[ch]||ch).join('');}
+function renderPage(){
+ page=Math.max(1,Math.min(313,page));store.set('page',page);
+ const p=D.pages[page-1];
+ $('pageInfo').textContent='第 '+page+' / 313 頁'+(page>=7?'（原書第 '+(page-6)+' 頁）':'');
+ $('pageJump').value=page;
+ let html=p.t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+ html=html.replace(/圖(\d+)-(\d+)(?!\d)/g,'<a href="#" data-fig="圖$1-$2">圖$1-$2</a>');
+ $('pageText').innerHTML=html;$('pageText').style.fontSize=font+'px';
+ document.querySelectorAll('#pageText a').forEach(a=>a.onclick=e=>{e.preventDefault();openFigureById(a.dataset.fig);});
+ const near=D.figures.map((f,i)=>[f,i]).filter(([f])=>f.page===page||f.page===page+1);
+ $('pageFigs').innerHTML=near.length?'':'<span class="muted">本頁附近冇棋圖</span>';
+ near.forEach(([f,i])=>$('pageFigs').appendChild(figButton(f,i)));
+ companion(page,'讀書');
+}
+function figButton(f,i){const b=document.createElement('button');b.className='figbtn';
+ b.innerHTML='<b>'+f.id+'</b>'+figLabels(f).map(t=>'<span class="tag'+(t.includes('已打完')?' done':'')+'">'+t+'</span>').join('')
+  +'<br><span class="muted">'+(f.moves.length?f.moves.length+' 手手順':'局面圖')+'・第'+f.page+'頁</span>';
+ b.onclick=()=>{figIdx=i;step=0;mode='book';free=null;deduct=null;show('Replay');renderReplay();};
+ return b;}
+$('prevPage').onclick=()=>{page--;renderPage();};
+$('nextPage').onclick=()=>{page++;renderPage();};
+$('jumpBtn').onclick=()=>{page=+$('pageJump').value||page;renderPage();};
+$('fontUp').onclick=()=>{font=Math.min(26,font+1);store.set('font',font);renderPage();};
+$('fontDown').onclick=()=>{font=Math.max(13,font-1);store.set('font',font);renderPage();};
+function doSearch(){const q0=$('searchBox').value.trim();if(!q0)return;
+ const q=toTrad(q0);let hits=[];
+ D.pages.forEach(p=>{const idx=p.t.indexOf(q);if(idx>=0)hits.push([p.p,p.t.slice(Math.max(0,idx-25),idx+q.length+35)]);});
+ $('searchResults').innerHTML='<p class="muted">「'+q0+'」共 '+hits.length+' 頁有結果</p>'+
+  hits.slice(0,60).map(([p,s])=>'<div class="result" data-p="'+p+'"><b>第'+p+'頁</b> …'+s.replace(/</g,'&lt;')+'…</div>').join('');
+ document.querySelectorAll('#searchResults .result').forEach(el=>el.onclick=()=>{page=+el.dataset.p;renderPage();window.scrollTo(0,0);});
+}
+$('searchBtn').onclick=doSearch;
+$('searchBox').addEventListener('keydown',e=>{if(e.key==='Enter')doSearch();});
+/* ---------- figure list ---------- */
+let figListPage=0;const PER=60;
+function filteredFigs(){const ch=+$('figChapter').value,q=toTrad($('figSearch').value.trim()).replace(/^圖/,'');
+ return D.figures.map((f,i)=>[f,i]).filter(([f])=>(!ch||f.id.includes('圖'+ch+'-'))&&(!q||f.id.replace('圖','').includes(q)));}
+function renderFigList(){const list=filteredFigs(),pages=Math.max(1,Math.ceil(list.length/PER));
+ figListPage=Math.max(0,Math.min(pages-1,figListPage));
+ $('figCount').textContent='共 '+list.length+' 幅';
+ $('figPageInfo').textContent='第 '+(figListPage+1)+' / '+pages+' 版';
+ $('figGrid').innerHTML='';
+ list.slice(figListPage*PER,(figListPage+1)*PER).forEach(([f,i])=>$('figGrid').appendChild(figButton(f,i)));
+ companion(3,'揀圖打譜');}
+$('figChapter').onchange=()=>{figListPage=0;renderFigList();};
+$('figSearch').oninput=()=>{figListPage=0;renderFigList();};
+$('figPrev').onclick=()=>{figListPage--;renderFigList();};
+$('figNext').onclick=()=>{figListPage++;renderFigList();};
+/* ---------- replay ---------- */
+function openFigureById(id){const i=D.figures.findIndex(f=>f.id===id);
+ if(i>=0){figIdx=i;step=0;mode='book';free=null;deduct=null;show('Replay');renderReplay();}}
+function currentBoardInfo(){
+ const f=fig();
+ if(mode==='free'&&free)return {board:free.board,last:free.moves.length?[free.moves[free.moves.length-1][1],free.moves[free.moves.length-1][2]]:null,nums:null};
+ if(mode==='deduct'&&deduct){let b=deduct.base.board,ko=deduct.base.ko,last=null;
+  for(let i=0;i<deduct.shown;i++){const m=deduct.moves[i];const res=play(f,b,m.color,m.r,m.c,null);
+   if(res)b=res.board;last=[m.r,m.c];}
+  return {board:b,last,nums:null};}
+ const st=bookState(f,step);
+ return {board:st.board,last:st.last?[st.last.r,st.last.c]:null,nums:moveNumMap(f,step),st};
+}
+function renderReplay(){
+ const f=fig();store.set('figIdx',figIdx);
+ $('figTitle').textContent=f.id+(f.first?'（'+(f.first==='B'?'黑':'白')+'先）':'');
+ $('figTags').innerHTML=figLabels(f).map(t=>'<span class="tag">'+t+'</span>').join('');
+ $('figComment').textContent=f.comment||'';
+ const info=currentBoardInfo();
+ renderBoard(info.board,info.last,info.nums);
+ $('stepRange').max=f.moves.length;$('stepRange').value=step;
+ $('stepLabel').textContent=step+' / '+f.moves.length;
+ let msg='';
+ if(mode==='free')msg='自由變化：已落 '+(free?free.moves.length:0)+' 手，下一手'+(free&&free.next==='B'?'黑':'白')+'棋（點棋盤落子）';
+ else if(mode==='deduct'&&deduct){const m=deduct.moves[deduct.shown-1];
+  msg='自動推演 '+deduct.shown+' / '+deduct.moves.length+(m?'：'+(m.color==='B'?'黑':'白')+'棋 — '+m.reason:'');}
+ else if(step===0)msg=f.moves.length?'初始局面，撳「下一手」開始打譜':'局面圖（原書無編號手順），可開自由變化研究';
+ else{const [n,col]=f.moves[step-1];msg='第 '+n+' 手：'+(col==='B'?'黑':'白')+'棋'
+   +(info.st&&info.st.last&&info.st.last.captured?'，提子 '+info.st.last.captured+' 子':'')
+   +(step===f.moves.length?' — 打完啦！🎉':'');}
+ $('moveInfo').textContent=msg;
+ $('freeBtn').classList.toggle('hidden',mode==='free');
+ ['freeColor','freeUndo','freeClear','freeExit'].forEach(id=>$(id).classList.toggle('hidden',mode!=='free'));
+ if(free)$('freeColor').textContent='下一手：'+(free.next==='B'?'黑':'白');
+ const saved=store.get('var.'+f.id,null);
+ $('freeInfo').textContent=(mode!=='free'&&saved&&saved.moves.length)?'已保存自己變化 '+saved.moves.length+' 手，撳自由變化載入':'';
+ const inD=mode==='deduct';
+ ['deductPause','deductBack','deductFwd','deductSave','deductStop'].forEach(id=>$(id).classList.toggle('hidden',!inD));
+ companion(figIdx,step>=f.moves.length&&f.moves.length?'打完一幅圖，好勁':'打譜');
+}
+function setStep(n,playSound){const f=fig();const old=step;
+ step=Math.max(0,Math.min(f.moves.length,n));mode='book';
+ if(step===f.moves.length&&f.moves.length&&!completed.has(f.id)){
+  completed.add(f.id);store.set('completed',[...completed]);}
+ renderReplay();
+ if(playSound&&step>old){const st=bookState(f,step);stoneSound(st.last&&st.last.captured>0);}}
+$('stepFwd').onclick=()=>setStep(step+1,true);
+$('stepBack').onclick=()=>setStep(step-1,false);
+$('toStart').onclick=()=>setStep(0,false);
+$('toEnd').onclick=()=>setStep(fig().moves.length,true);
+$('stepRange').oninput=e=>setStep(+e.target.value,false);
+function stopAuto(){if(autoTimer){clearInterval(autoTimer);autoTimer=null;$('autoBtn').textContent='自動播放';}}
+$('autoBtn').onclick=()=>{ if(autoTimer){stopAuto();return;}
+ if(step>=fig().moves.length)step=0;
+ $('autoBtn').textContent='停止播放';
+ autoTimer=setInterval(()=>{ if(step>=fig().moves.length){stopAuto();return;} setStep(step+1,true); },+$('speedSel').value);};
+$('prevFig').onclick=()=>{figIdx=Math.max(0,figIdx-1);step=0;mode='book';free=null;deduct=null;renderReplay();};
+$('nextFig').onclick=()=>{figIdx=Math.min(D.figures.length-1,figIdx+1);step=0;mode='book';free=null;deduct=null;renderReplay();};
+$('backToText').onclick=()=>{page=fig().page;show('Read');renderPage();};
+/* ---------- free variation ---------- */
+function saveFree(){const f=fig();
+ if(free&&free.moves.length)store.set('var.'+f.id,{baseStep:free.baseStep,moves:free.moves});
+ else store.set('var.'+f.id,null);}
+function enterFree(){
+ const f=fig(),saved=store.get('var.'+f.id,null);
+ if(saved&&saved.moves&&saved.moves.length){
+  const st=bookState(f,saved.baseStep);let b=st.board,ko=st.ko,ok=true;
+  for(const [col,r,c] of saved.moves){const res=play(f,b,col,r,c,ko);if(!res){ok=false;break;}b=res.board;ko=res.ko;}
+  if(ok){free={baseStep:saved.baseStep,moves:saved.moves.slice(),board:b,ko,
+    next:saved.moves[saved.moves.length-1][0]==='B'?'W':'B'};step=saved.baseStep;mode='free';renderReplay();return;}
+ }
+ const st=bookState(f,step);
+ free={baseStep:step,moves:[],board:st.board,ko:st.ko,next:nextColorBook(f,step)};
+ mode='free';renderReplay();
+}
+$('freeBtn').onclick=enterFree;
+$('freeColor').onclick=()=>{if(free){free.next=free.next==='B'?'W':'B';renderReplay();}};
+$('freeUndo').onclick=()=>{if(!free||!free.moves.length)return;
+ free.moves.pop();const f=fig(),st=bookState(f,free.baseStep);let b=st.board,ko=st.ko;
+ for(const [col,r,c] of free.moves){const res=play(f,b,col,r,c,ko);if(res){b=res.board;ko=res.ko;}}
+ free.board=b;free.ko=ko;
+ free.next=free.moves.length?(free.moves[free.moves.length-1][0]==='B'?'W':'B'):nextColorBook(f,free.baseStep);
+ saveFree();renderReplay();};
+$('freeClear').onclick=()=>{if(!free)return;const f=fig(),st=bookState(f,free.baseStep);
+ free={baseStep:free.baseStep,moves:[],board:st.board,ko:st.ko,next:nextColorBook(f,free.baseStep)};
+ saveFree();renderReplay();};
+$('freeExit').onclick=()=>{mode='book';renderReplay();};
+function boardClick(r,c){
+ if(mode!=='free'||!free)return;
+ const f=fig(),res=play(f,free.board,free.next,r,c,free.ko);
+ if(!res){$('freeInfo').textContent='呢度落唔到（已有子／自殺／劫爭）';return;}
+ free.board=res.board;free.ko=res.ko;free.moves.push([free.next,r,c]);
+ free.next=free.next==='B'?'W':'B';saveFree();stoneSound(res.captured>0);renderReplay();
+}
+/* ---------- auto deduction (heuristic) ---------- */
+function evaluate(f,b,color,r,c,ko){
+ const res=play(f,b,color,r,c,ko);if(!res)return null;
+ const me=color==='B'?1:2,opp=3-me;let score=Math.random()*0.6,reason='佔要點',best=0;
+ const bump=(v,why)=>{score+=v;if(v>best){best=v;reason=why;}};
+ if(res.captured)bump(res.captured*22,'提子 '+res.captured+' 子');
+ // atari opponent / save own
+ let atari=0,save=0,connect=0,cut=0,ownAdj=0,oppAdj=0;
+ for(const [nx,ny] of neighbors(f,r,c)){
+  if(b[nx][ny]===opp){oppAdj++;const g=group(f,b,nx,ny);
+   if(g.libs.size===2)atari=Math.max(atari,g.stones.length);
+   if(g.libs.size===1&&!res.captured)atari=Math.max(atari,g.stones.length);}
+  if(b[nx][ny]===me){ownAdj++;const g=group(f,b,nx,ny);
+   if(g.libs.size===1)save=Math.max(save,g.stones.length);
+   connect++;}
+ }
+ if(atari)bump(10+atari*4,'打吃');
+ if(save)bump(12+save*4,'救子');
+ if(connect>=2)bump(6,'連接');
+ if(ownAdj&&oppAdj)bump(5,'切斷／接觸戰');
+ const myGroup=group(f,res.board,r,c);
+ if(myGroup.libs.size===1&&!res.captured)score-=16; // self-atari
+ if(myGroup.libs.size>=3)score+=2;
+ // eye / vital point: empty surrounded mostly by one colour
+ const adj=neighbors(f,r,c);
+ if(adj.every(([x,y])=>b[x][y]===me)&&!res.captured)score-=40; // filling own eye
+ if(adj.filter(([x,y])=>b[x][y]===opp).length>=3)bump(9,'擴大眼位／破眼要點');
+ // prefer 3rd/4th line & near existing stones
+ const ar=f.origin[0]+r,ac=f.origin[1]+c;
+ const lineDist=Math.min(ar,18-ar,ac,18-ac);
+ if(lineDist===2||lineDist===3)score+=2.5;
+ if(lineDist===0)score-=3;
+ let near=0;for(let dr=-2;dr<=2;dr++)for(let dc=-2;dc<=2;dc++){
+  const x=r+dr,y=c+dc;if(x>=0&&x<f.rows&&y>=0&&y<f.cols&&b[x][y])near++;}
+ if(!near)score-=25; else score+=Math.min(near,6)*0.7;
+ return {score,reason,res};
+}
+function generateDeduction(n){
+ const f=fig();let b,ko,next,fromFree=false;
+ if(mode==='free'&&free){b=free.board;ko=free.ko;next=free.next;fromFree=true;}
+ else{const st=bookState(f,step);b=st.board;ko=st.ko;next=nextColorBook(f,step);}
+ const base={board:b.map(r=>r.slice()),ko,next,fromFree,baseStep:step};
+ const moves=[];let cb=b,cko=ko,col=next;
+ for(let i=0;i<n;i++){
+  let bestMove=null;
+  for(let r=0;r<f.rows;r++)for(let c=0;c<f.cols;c++){
+   if(cb[r][c])continue;
+   const ev=evaluate(f,cb,col,r,c,cko);if(!ev)continue;
+   let sc=ev.score,why=ev.reason;
+   if(i===0&&!fromFree&&step<f.moves.length){const bm=f.moves[step];
+    if(bm[2]===r&&bm[3]===c&&bm[1]===col){sc+=14;why='書本着法';}}
+   if(!bestMove||sc>bestMove.sc)bestMove={sc,why,r,c,res:ev.res};
+  }
+  if(!bestMove||bestMove.sc<-18)break;
+  moves.push({color:col,r:bestMove.r,c:bestMove.c,reason:bestMove.why,captured:bestMove.res.captured});
+  cb=bestMove.res.board;cko=bestMove.res.ko;col=col==='B'?'W':'B';
+ }
+ return {base,moves,shown:0,playing:false,timer:null};
+}
+function deductShow(n,sound){if(!deduct)return;
+ deduct.shown=Math.max(0,Math.min(deduct.moves.length,n));renderReplay();
+ if(sound&&deduct.shown>0)stoneSound(deduct.moves[deduct.shown-1].captured>0);
+ if(deduct.shown>=deduct.moves.length)deductPause();}
+function deductPause(){if(deduct){deduct.playing=false;clearInterval(deduct.timer);$('deductPause').textContent='繼續播放';}}
+$('deductBtn').onclick=()=>{stopAuto();deduct=generateDeduction(+$('deductN').value);
+ if(!deduct.moves.length){$('deductInfo').textContent='呢個局面推演唔到合理着法';deduct=null;return;}
+ mode='deduct';deduct.playing=true;$('deductPause').textContent='暫停';
+ renderReplay();
+ deduct.timer=setInterval(()=>deductShow(deduct.shown+1,true),1000);};
+$('deductPause').onclick=()=>{if(!deduct)return;
+ if(deduct.playing)deductPause();
+ else{deduct.playing=true;$('deductPause').textContent='暫停';
+  deduct.timer=setInterval(()=>deductShow(deduct.shown+1,true),1000);}};
+$('deductBack').onclick=()=>{deductPause();deductShow(deduct.shown-1,false);};
+$('deductFwd').onclick=()=>{deductPause();deductShow(deduct.shown+1,true);};
+$('deductStop').onclick=()=>{deductPause();mode=deduct&&deduct.base.fromFree?'free':'book';deduct=null;renderReplay();};
+$('deductSave').onclick=()=>{if(!deduct||!deduct.shown)return;
+ const f=fig(),shownMoves=deduct.moves.slice(0,deduct.shown).map(m=>[m.color,m.r,m.c]);
+ if(deduct.base.fromFree&&free){free.moves=free.moves.concat(shownMoves);
+  let b=deduct.base.board,ko=deduct.base.ko;
+  for(const [col,r,c] of shownMoves){const res=play(f,b,col,r,c,ko);if(res){b=res.board;ko=res.ko;}}
+  free.board=b;free.ko=ko;free.next=shownMoves[shownMoves.length-1][0]==='B'?'W':'B';
+ }else{let b=deduct.base.board,ko=deduct.base.ko;
+  for(const [col,r,c] of shownMoves){const res=play(f,b,col,r,c,ko);if(res){b=res.board;ko=res.ko;}}
+  free={baseStep:deduct.base.baseStep,moves:shownMoves,board:b,ko,
+   next:shownMoves[shownMoves.length-1][0]==='B'?'W':'B'};}
+ saveFree();deductPause();mode='free';deduct=null;renderReplay();
+ $('freeInfo').textContent='推演已保存入自己變化';};
+/* ---------- init ---------- */
+renderPage();renderFigList();renderReplay();
+</script>
+</body>
+</html>
