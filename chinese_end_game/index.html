@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>象棋殘局打譜・兩本書目錄</title>
+<title>象棋殘局打譜・四本書目錄</title>
 <style>
 :root{--ink:#243044;--accent:#e3350d;--yellow:#ffcb05;--blue:#2a75bb;--card:#fffdf4;--muted:#667085}
 *{box-sizing:border-box}body{margin:0;font-family:-apple-system,"PingFang HK","Microsoft JhengHei",sans-serif;color:var(--ink);background:linear-gradient(180deg,#aee3ff 0,#dff6d8 45%,#fff7cf 100%);min-height:100vh}
@@ -36,7 +36,7 @@ svg{width:100%;height:auto;display:block;background:#f3d9a4;border:3px solid #7a
 <body>
 <header>
 <h1><span class="ball"></span><span id="bookTitle">象棋殘局打譜</span></h1>
-<div class="sub" id="bookSub">兩本書目錄・揀一本開始打譜</div>
+<div class="sub" id="bookSub">四本書目錄・揀一本開始打譜</div>
 <div class="sub" id="companion"></div>
 </header>
 <nav>
@@ -50,7 +50,7 @@ svg{width:100%;height:auto;display:block;background:#f3d9a4;border:3px solid #7a
 <main>
 <section id="viewCatalog" class="card">
 <h2 class="center" style="margin:4px 0">書目目錄</h2>
-<div class="small center">揀一本書入去打譜，隨時返嚟目錄轉書；兩本書進度分開保存。</div>
+<div class="small center">揀一本書入去打譜，隨時返嚟目錄轉書；四本書進度分開保存。</div>
 <div class="plist" id="catalog" style="margin-top:14px"></div>
 </section>
 
@@ -76,14 +76,14 @@ svg{width:100%;height:auto;display:block;background:#f3d9a4;border:3px solid #7a
 </div>
 <div class="row" style="margin-top:8px">
 <button id="btnFree">自由推演</button>
-<button id="btnDeduce10">自動推演 10 著</button>
-<button id="btnDeduce20">自動推演 20 著</button>
+<button id="btnDeduce10">自動推演 10 着</button>
+<button id="btnDeduce20">自動推演 20 着</button>
 </div>
 <div id="freeBar" style="display:none;margin-top:10px">
 <div class="center small" id="freeInfo"></div>
 <div class="row" style="margin-top:6px">
 <button id="btnUndo">悔棋</button><button id="btnClearVar">清除變化</button>
-<button id="btnBackBook">返書本著法</button>
+<button id="btnBackBook">返書本着法</button>
 </div>
 </div>
 <div id="deduceBar" style="display:none;margin-top:10px">
@@ -92,9 +92,9 @@ svg{width:100%;height:auto;display:block;background:#f3d9a4;border:3px solid #7a
 <button id="btnDPrev">◀ 推演上一步</button><button id="btnDPlay">▶ 播放推演</button><button id="btnDNext">推演下一步 ▶</button>
 <button id="btnDSave">保存入自己變化</button><button id="btnDStop">停止推演</button>
 </div>
-<div class="small center">自動推演係啟發式棋理參考，唔係職業 AI，書本著法先最權威。</div>
+<div class="small center">自動推演係啟發式棋理參考，唔係職業 AI，書本着法先最權威。</div>
 </div>
-<h3>著法（撳入去跳著）</h3>
+<h3>着法（撳入去跳着）</h3>
 <div class="moves" id="moveList"></div>
 <div id="warnBox"></div>
 <h3>原文講解</h3>
@@ -112,14 +112,17 @@ svg{width:100%;height:auto;display:block;background:#f3d9a4;border:3px solid #7a
 <div id="pageText"></div>
 </section>
 </main>
-<script src="data.js"></script>
+<script src="data1.js"></script>
+<script src="data2.js"></script>
+<script src="data3.js"></script>
+<script src="data4.js"></script>
 <script>
 "use strict";
-const D=window.XQ_DATA, BOOKS=D.books;
+const BOOKS=(window.XQ_BOOKS||[]).slice().sort((a,b)=>a.id.localeCompare(b.id));
 let B=BOOKS[0], PROBS=B.problems, PAGES=B.pages;
 const COMP=[["⚡","比卡超"],["🌱","奇異種子"],["🔥","小火龍"],["🐢","車厘龜"],["🦊","伊貝"],["🎈","波波球"],["😴","卡比獸"],["👻","耿鬼"],["🔮","夢夢"]];
 function blankBook(){return{done:{},cur:{id:1,step:0},variations:{},bookPage:1};}
-let store={sound:true,flip:false,font:17,book:"book1",books:{book1:blankBook(),book2:blankBook()}};
+let store={sound:true,flip:false,font:17,book:"book1",books:{book1:blankBook(),book2:blankBook(),book3:blankBook(),book4:blankBook()}};
 try{const s=JSON.parse(localStorage.getItem("xq_progress")||"null");
 if(s&&s.books){store=Object.assign(store,s);BOOKS.forEach(b=>{store.books[b.id]=Object.assign(blankBook(),store.books[b.id]||{});});}
 else if(s){/* 舊版單書進度遷移去第一本，唔會唔見 */
@@ -141,14 +144,14 @@ $("tabList").onclick=()=>show("List");$("tabPlay").onclick=()=>show("Play");$("t
 function renderCatalog(){const box=$("catalog");box.innerHTML="";
 BOOKS.forEach(b=>{const st=store.books[b.id],done=Object.keys(st.done||{}).length;
 const btn=document.createElement("button");btn.className="bookcard";
-btn.innerHTML=`<b>《${b.title}》</b><br>${b.authors} 著<br>全書 ${b.problems.length} ${b.unit}・${b.totalMoves.toLocaleString()} 著・全文 ${b.pages.length} 頁<br>`+
+btn.innerHTML=`<b>《${b.title}》</b><br>${b.authors} 着<br>全書 ${b.problems.length} ${b.unit}・${b.totalMoves.toLocaleString()} 着・全文 ${b.pages.length} 頁<br>`+
 `<span class="tag done">已打完 ${done} / ${b.problems.length} ${b.unit}</span>`+(B.id===b.id?`<span class="tag warn">而家睇緊</span>`:"")+
 `<br><span class="small">撳入去開始打譜 →</span>`;
 btn.onclick=()=>setBook(b.id,true);box.appendChild(btn);});}
 function setBook(id,goList){stopAuto();stopDeduce();
 B=BOOKS.find(b=>b.id===id)||BOOKS[0];PROBS=B.problems;PAGES=B.pages;store.book=B.id;save();
 $("bookTitle").textContent="《"+B.title+"》";
-$("bookSub").textContent=`${B.authors} 著・電子書打譜版・全書 ${B.problems.length} ${B.unit}・${B.totalMoves.toLocaleString()} 著`;
+$("bookSub").textContent=`${B.authors} 着・電子書打譜版・全書 ${B.problems.length} ${B.unit}・${B.totalMoves.toLocaleString()} 着`;
 $("searchBox").placeholder=`搜尋${B.unit}號／棋手`;
 buildChapters();listPage=1;bookPage=Math.min(Math.max(1,bs().bookPage||1),PAGES.length);
 const p=PROBS.find(q=>q.id===bs().cur.id)||PROBS[0];
@@ -261,17 +264,17 @@ bs().variations[cur.id]=freeMoves;save();knock(!!m.captured,m.check);renderBoard
 sel=(pc&&pc.side===side)?pc:null;renderBoard();}
 function updateInfo(){const sideName=s=>s==="red"?"紅方":"黑方";
 if(mode==="book"){$("stepInfo").textContent=step===0?`初始局面・${sideName(cur.side_to_move)}先行`:
-`第 ${step} / ${cur.moves.length} 著：${sideName(cur.moves[step-1].side)} ${cur.moves[step-1].notation}`+(step<cur.moves.length?`・輪到${sideName(cur.moves[step].side)}`:"・打完啦！");}
-else if(mode==="free"){$("stepInfo").textContent=`自由推演（由書本第 ${freeBaseStep} 著分支）・已走 ${freeMoves.length} 著`;
-$("freeInfo").textContent=`輪到${sideName(freeSide())}走，點選棋子再點十字落點。變化自動保存。`+(freeMoves.length?" 著法："+freeMoves.map(m=>m.notation).join(" "):"");}
-else{$("stepInfo").textContent=`自動推演 ${deduceStep} / ${deduceMoves.length} 著`;
+`第 ${step} / ${cur.moves.length} 着：${sideName(cur.moves[step-1].side)} ${cur.moves[step-1].notation}`+(step<cur.moves.length?`・輪到${sideName(cur.moves[step].side)}`:"・打完啦！");}
+else if(mode==="free"){$("stepInfo").textContent=`自由推演（由書本第 ${freeBaseStep} 着分支）・已走 ${freeMoves.length} 着`;
+$("freeInfo").textContent=`輪到${sideName(freeSide())}走，點選棋子再點十字落點。變化自動保存。`+(freeMoves.length?" 着法："+freeMoves.map(m=>m.notation).join(" "):"");}
+else{$("stepInfo").textContent=`自動推演 ${deduceStep} / ${deduceMoves.length} 着`;
 $("deduceInfo").textContent=deduceStep>0?`${sideName(deduceMoves[deduceStep-1].side)} ${deduceMoves[deduceStep-1].notation}（${deduceMoves[deduceStep-1].reason}）`:"撳播放或下一步睇推演";}
 document.querySelectorAll("#moveList button").forEach((b,i)=>b.classList.toggle("on",mode==="book"&&i===step-1));}
 /* problem open */
 function openProblem(p,atStep,goPlay){stopAuto();stopDeduce();cur=p;step=Math.max(0,Math.min(atStep||0,p.moves.length));mode="book";sel=null;
 freeMoves=(bs().variations[p.id]||[]).slice();freeBaseStep=step;
 bs().cur={id:p.id,step};save();companion(p.id);
-$("pTitle").textContent=`${B.unit} ${p.id}・${p.chapter}`;
+$("pTitle").textContent=`${B.unit} ${p.id}・${p.title||p.chapter}`;
 $("pMeta").textContent=`${p.section||""} ${p.subsection||""}${p.subtitle?"——"+p.subtitle:""}｜黑方 ${p.black_player||"?"} 對 紅方 ${p.red_player||"?"}｜${p.side_to_move==="red"?"紅先":"黑先"}｜結果 ${p.result||""}`;
 let tags=`<span class="tag ${p.side_to_move}">${p.side_to_move==="red"?"紅先":"黑先"}</span><span class="tag">${p.result||""}</span>`;
 if(bs().done[p.id])tags+=`<span class="tag done">已打完</span>`;
@@ -283,7 +286,7 @@ p.moves.forEach((m,i)=>{const b=document.createElement("button");b.textContent=`
 b.onclick=()=>{mode="book";hideBars();gotoStep(i+1,true);};ml.appendChild(b);});
 const wb=$("warnBox");wb.innerHTML="";
 if(p.status==="待核對"){const prefixOnly=p.moves.length<p.moves_raw.length;
-wb.innerHTML=`<div class="commentary" style="background:#fff6d8;margin-top:10px"><b>${prefixOnly?"待核對（原書著法有矛盾，只打合法前綴）":"待核對（原書誤植，已按意圖更正全線打譜）"}</b>\n${p.note||""}\n原印著法：${p.moves_raw.map(m=>m.round+(m.side==="black"?"…":"．")+m.notation).join(" ")}</div>`;}
+wb.innerHTML=`<div class="commentary" style="background:#fff6d8;margin-top:10px"><b>${prefixOnly?"待核對（原書着法有矛盾，只打合法前綴）":"待核對（原書誤植，已按意圖更正全線打譜）"}</b>\n${p.note||""}\n原印着法：${p.moves_raw.map(m=>m.round+(m.side==="black"?"…":"．")+m.notation).join(" ")}</div>`;}
 hideBars();renderBoard();if(goPlay!==false)show("Play");}
 function hideBars(){$("freeBar").style.display=mode==="free"?"":"none";$("deduceBar").style.display=mode==="deduce"?"":"none";}
 function gotoStep(n,sound){const old=step;step=Math.max(0,Math.min(n,cur.moves.length));mode="book";hideBars();
@@ -340,10 +343,10 @@ $("listInfo").textContent=`共 ${list.length} ${B.unit}・已打完 ${Object.key
 $("pageInfo").textContent=`第 ${listPage} / ${pages} 頁`;
 const box=$("plist");box.innerHTML="";
 list.slice((listPage-1)*PER,listPage*PER).forEach(p=>{const b=document.createElement("button");b.className="pitem";
-b.innerHTML=`<b>${B.unit} ${p.id}</b> ${COMP[p.id%COMP.length][0]}<br><span class="small">${p.chapter}・${p.subsection||""}${p.subtitle?"——"+p.subtitle:""}</span><br>黑 ${p.black_player||"?"} 對 紅 ${p.red_player||"?"}<br>`+
+b.innerHTML=`<b>${B.unit} ${p.id}</b> ${COMP[p.id%COMP.length][0]}${p.title?" "+p.title:""}<br><span class="small">${p.chapter}・${p.subsection||""}${p.subtitle?"——"+p.subtitle:""}</span><br>黑 ${p.black_player||"?"} 對 紅 ${p.red_player||"?"}<br>`+
 `<span class="tag ${p.side_to_move}">${p.side_to_move==="red"?"紅先":"黑先"}</span><span class="tag">${p.result||""}</span>`+
 (p.status==="待核對"?`<span class="tag warn">待核對</span>`:"")+(bs().done[p.id]?`<span class="tag done">已打完</span>`:"")+
-((bs().variations[p.id]||[]).length?`<span class="tag">自己變化 ${(bs().variations[p.id]).length} 著</span>`:"");
+((bs().variations[p.id]||[]).length?`<span class="tag">自己變化 ${(bs().variations[p.id]).length} 着</span>`:"");
 b.onclick=()=>openProblem(p,bs().cur.id===p.id?bs().cur.step:0);box.appendChild(b);});}
 $("chapterSel").onchange=()=>{listPage=1;renderList();};
 $("searchBox").oninput=()=>{listPage=1;renderList();};
