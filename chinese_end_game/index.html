@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>象棋殘局決勝戰術（打譜版）</title>
+<title>象棋殘局打譜・兩本書目錄</title>
 <style>
 :root{--ink:#243044;--accent:#e3350d;--yellow:#ffcb05;--blue:#2a75bb;--card:#fffdf4;--muted:#667085}
 *{box-sizing:border-box}body{margin:0;font-family:-apple-system,"PingFang HK","Microsoft JhengHei",sans-serif;color:var(--ink);background:linear-gradient(180deg,#aee3ff 0,#dff6d8 45%,#fff7cf 100%);min-height:100vh}
@@ -29,23 +29,32 @@ svg{width:100%;height:auto;display:block;background:#f3d9a4;border:3px solid #7a
 .commentary{white-space:pre-wrap;line-height:1.85;background:#fff;border-radius:12px;padding:14px;border:1px solid #e5ddc0}
 #pageText{white-space:pre-wrap;line-height:1.9;background:#fff;border-radius:12px;padding:16px;border:1px solid #e5ddc0}
 .small{font-size:13px;color:var(--muted)}.center{text-align:center}
+.bookcard{text-align:left;border-radius:16px;padding:18px;line-height:1.7;background:linear-gradient(180deg,#fff,#fff3bf)}
+.bookcard b{font-size:20px}
 </style>
 </head>
 <body>
 <header>
-<h1><span class="ball"></span>《象棋殘局決勝戰術》</h1>
-<div class="sub">王嘉良、楊典 著・電子書打譜版・全書 200 例・7,207 著</div>
+<h1><span class="ball"></span><span id="bookTitle">象棋殘局打譜</span></h1>
+<div class="sub" id="bookSub">兩本書目錄・揀一本開始打譜</div>
 <div class="sub" id="companion"></div>
 </header>
 <nav>
-<button id="tabList" class="on">題目列表</button>
+<button id="tabCatalog" class="on">📚 書目目錄</button>
+<button id="tabList">題目列表</button>
 <button id="tabPlay">打譜</button>
 <button id="tabBook">全文閱讀</button>
 <button id="soundBtn">🔊 落子聲</button>
 <button id="flipBtn">⇅ 翻轉棋盤</button>
 </nav>
 <main>
-<section id="viewList" class="card">
+<section id="viewCatalog" class="card">
+<h2 class="center" style="margin:4px 0">書目目錄</h2>
+<div class="small center">揀一本書入去打譜，隨時返嚟目錄轉書；兩本書進度分開保存。</div>
+<div class="plist" id="catalog" style="margin-top:14px"></div>
+</section>
+
+<section id="viewList" class="card" style="display:none">
 <div class="row">
 <select id="chapterSel"><option value="">全部章節</option></select>
 <input type="search" id="searchBox" placeholder="搜尋例號／棋手">
@@ -106,20 +115,45 @@ svg{width:100%;height:auto;display:block;background:#f3d9a4;border:3px solid #7a
 <script src="data.js"></script>
 <script>
 "use strict";
-const D=window.XQ_DATA, PROBS=D.problems, PAGES=D.pages;
+const D=window.XQ_DATA, BOOKS=D.books;
+let B=BOOKS[0], PROBS=B.problems, PAGES=B.pages;
 const COMP=[["⚡","比卡超"],["🌱","奇異種子"],["🔥","小火龍"],["🐢","車厘龜"],["🦊","伊貝"],["🎈","波波球"],["😴","卡比獸"],["👻","耿鬼"],["🔮","夢夢"]];
-let store={done:{},cur:{id:1,step:0},sound:true,flip:false,variations:{},font:17,bookPage:1};
-try{const s=JSON.parse(localStorage.getItem("xq_progress")||"null");if(s)store=Object.assign(store,s);}catch(e){}
+function blankBook(){return{done:{},cur:{id:1,step:0},variations:{},bookPage:1};}
+let store={sound:true,flip:false,font:17,book:"book1",books:{book1:blankBook(),book2:blankBook()}};
+try{const s=JSON.parse(localStorage.getItem("xq_progress")||"null");
+if(s&&s.books){store=Object.assign(store,s);BOOKS.forEach(b=>{store.books[b.id]=Object.assign(blankBook(),store.books[b.id]||{});});}
+else if(s){/* 舊版單書進度遷移去第一本，唔會唔見 */
+store.sound=s.sound!==false;store.flip=!!s.flip;store.font=s.font||17;
+store.books.book1={done:s.done||{},cur:s.cur||{id:1,step:0},variations:s.variations||{},bookPage:s.bookPage||1};}}catch(e){}
+function bs(){return store.books[B.id];}
 function save(){try{localStorage.setItem("xq_progress",JSON.stringify(store));}catch(e){}}
-let cur=PROBS.find(p=>p.id===store.cur.id)||PROBS[0], step=Math.min(store.cur.step||0,cur.moves.length);
+let cur=PROBS[0], step=0;
 let mode="book"; // book | free | deduce
-let freeMoves=(store.variations[cur.id]||[]).slice(), freeBaseStep=step, sel=null;
+let freeMoves=[], freeBaseStep=0, sel=null;
 let deduceMoves=[],deduceStep=0,deduceBase=null,deduceTimer=null,autoTimer=null;
 let listPage=1;const PER=20;
 const $=id=>document.getElementById(id);
 function companion(seed){const c=COMP[Math.abs(seed)%COMP.length];$("companion").textContent=c[0]+" "+c[1]+" 陪你打譜，加油！";}
-function show(view){["List","Play","Book"].forEach(v=>{$("view"+v).style.display=v===view?"":"none";$("tab"+v).classList.toggle("on",v===view);});}
+function show(view){["Catalog","List","Play","Book"].forEach(v=>{$("view"+v).style.display=v===view?"":"none";$("tab"+v).classList.toggle("on",v===view);});
+if(view==="Catalog")renderCatalog();}
+$("tabCatalog").onclick=()=>show("Catalog");
 $("tabList").onclick=()=>show("List");$("tabPlay").onclick=()=>show("Play");$("tabBook").onclick=()=>show("Book");
+function renderCatalog(){const box=$("catalog");box.innerHTML="";
+BOOKS.forEach(b=>{const st=store.books[b.id],done=Object.keys(st.done||{}).length;
+const btn=document.createElement("button");btn.className="bookcard";
+btn.innerHTML=`<b>《${b.title}》</b><br>${b.authors} 著<br>全書 ${b.problems.length} ${b.unit}・${b.totalMoves.toLocaleString()} 著・全文 ${b.pages.length} 頁<br>`+
+`<span class="tag done">已打完 ${done} / ${b.problems.length} ${b.unit}</span>`+(B.id===b.id?`<span class="tag warn">而家睇緊</span>`:"")+
+`<br><span class="small">撳入去開始打譜 →</span>`;
+btn.onclick=()=>setBook(b.id,true);box.appendChild(btn);});}
+function setBook(id,goList){stopAuto();stopDeduce();
+B=BOOKS.find(b=>b.id===id)||BOOKS[0];PROBS=B.problems;PAGES=B.pages;store.book=B.id;save();
+$("bookTitle").textContent="《"+B.title+"》";
+$("bookSub").textContent=`${B.authors} 著・電子書打譜版・全書 ${B.problems.length} ${B.unit}・${B.totalMoves.toLocaleString()} 著`;
+$("searchBox").placeholder=`搜尋${B.unit}號／棋手`;
+buildChapters();listPage=1;bookPage=Math.min(Math.max(1,bs().bookPage||1),PAGES.length);
+const p=PROBS.find(q=>q.id===bs().cur.id)||PROBS[0];
+renderList();renderBook();openProblem(p,bs().cur.step||0,false);
+if(goList)show("List");}
 /* sound */
 let AC=null;
 function knock(capture,check){if(!store.sound)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume();
@@ -223,7 +257,7 @@ function nextSideAt(n){if(n<cur.moves.length)return cur.moves[n].side;return n?o
 function onSquare(x,y){if(mode!=="free")return;const board=curBoard();const pc=board.find(q=>q.x===x&&q.y===y);const side=freeSide();
 if(sel){const m=legalMoves(board,sel.side).find(m=>m.from[0]===sel.x&&m.from[1]===sel.y&&m.to[0]===x&&m.to[1]===y);
 if(m){m.notation=notation(board,m);const nb=applyMoves(board,[m],1);m.check=inCheck(nb,other(side));freeMoves.push(m);sel=null;
-store.variations[cur.id]=freeMoves;save();knock(!!m.captured,m.check);renderBoard();return;}}
+bs().variations[cur.id]=freeMoves;save();knock(!!m.captured,m.check);renderBoard();return;}}
 sel=(pc&&pc.side===side)?pc:null;renderBoard();}
 function updateInfo(){const sideName=s=>s==="red"?"紅方":"黑方";
 if(mode==="book"){$("stepInfo").textContent=step===0?`初始局面・${sideName(cur.side_to_move)}先行`:
@@ -234,13 +268,13 @@ else{$("stepInfo").textContent=`自動推演 ${deduceStep} / ${deduceMoves.lengt
 $("deduceInfo").textContent=deduceStep>0?`${sideName(deduceMoves[deduceStep-1].side)} ${deduceMoves[deduceStep-1].notation}（${deduceMoves[deduceStep-1].reason}）`:"撳播放或下一步睇推演";}
 document.querySelectorAll("#moveList button").forEach((b,i)=>b.classList.toggle("on",mode==="book"&&i===step-1));}
 /* problem open */
-function openProblem(p,atStep){stopAuto();stopDeduce();cur=p;step=Math.max(0,Math.min(atStep||0,p.moves.length));mode="book";sel=null;
-freeMoves=(store.variations[p.id]||[]).slice();freeBaseStep=step;
-store.cur={id:p.id,step};save();companion(p.id);
-$("pTitle").textContent=`例 ${p.id}・${p.chapter}`;
-$("pMeta").textContent=`${p.section||""} ${p.subsection||""}｜黑方 ${p.black_player||"?"} 對 紅方 ${p.red_player||"?"}｜${p.side_to_move==="red"?"紅先":"黑先"}｜結果 ${p.result||""}`;
+function openProblem(p,atStep,goPlay){stopAuto();stopDeduce();cur=p;step=Math.max(0,Math.min(atStep||0,p.moves.length));mode="book";sel=null;
+freeMoves=(bs().variations[p.id]||[]).slice();freeBaseStep=step;
+bs().cur={id:p.id,step};save();companion(p.id);
+$("pTitle").textContent=`${B.unit} ${p.id}・${p.chapter}`;
+$("pMeta").textContent=`${p.section||""} ${p.subsection||""}${p.subtitle?"——"+p.subtitle:""}｜黑方 ${p.black_player||"?"} 對 紅方 ${p.red_player||"?"}｜${p.side_to_move==="red"?"紅先":"黑先"}｜結果 ${p.result||""}`;
 let tags=`<span class="tag ${p.side_to_move}">${p.side_to_move==="red"?"紅先":"黑先"}</span><span class="tag">${p.result||""}</span>`;
-if(store.done[p.id])tags+=`<span class="tag done">已打完</span>`;
+if(bs().done[p.id])tags+=`<span class="tag done">已打完</span>`;
 if(p.status==="待核對")tags+=`<span class="tag warn">待核對</span>`;
 $("pTags").innerHTML=tags;
 $("commentary").textContent=p.commentary||"（無講解）";
@@ -250,11 +284,11 @@ b.onclick=()=>{mode="book";hideBars();gotoStep(i+1,true);};ml.appendChild(b);});
 const wb=$("warnBox");wb.innerHTML="";
 if(p.status==="待核對"){const prefixOnly=p.moves.length<p.moves_raw.length;
 wb.innerHTML=`<div class="commentary" style="background:#fff6d8;margin-top:10px"><b>${prefixOnly?"待核對（原書著法有矛盾，只打合法前綴）":"待核對（原書誤植，已按意圖更正全線打譜）"}</b>\n${p.note||""}\n原印著法：${p.moves_raw.map(m=>m.round+(m.side==="black"?"…":"．")+m.notation).join(" ")}</div>`;}
-hideBars();renderBoard();show("Play");}
+hideBars();renderBoard();if(goPlay!==false)show("Play");}
 function hideBars(){$("freeBar").style.display=mode==="free"?"":"none";$("deduceBar").style.display=mode==="deduce"?"":"none";}
 function gotoStep(n,sound){const old=step;step=Math.max(0,Math.min(n,cur.moves.length));mode="book";hideBars();
-if(step===cur.moves.length&&step>0){store.done[cur.id]=true;}
-store.cur={id:cur.id,step};save();
+if(step===cur.moves.length&&step>0){bs().done[cur.id]=true;}
+bs().cur={id:cur.id,step};save();
 if(sound&&step!==old){const m=cur.moves[Math.max(step,old)-1];knock(!!(m&&m.captured),false);}
 renderBoard();}
 $("btnStart").onclick=()=>gotoStep(0,false);$("btnEnd").onclick=()=>gotoStep(cur.moves.length,true);
@@ -265,8 +299,8 @@ $("btnAuto").textContent="⏸ 暫停";autoTimer=setInterval(()=>{if(step>=cur.mo
 $("speedSel").onchange=()=>{if(autoTimer){stopAuto();$("btnAuto").click();}};
 /* free */
 $("btnFree").onclick=()=>{stopAuto();stopDeduce();mode="free";freeBaseStep=step;sel=null;hideBars();renderBoard();};
-$("btnUndo").onclick=()=>{freeMoves.pop();store.variations[cur.id]=freeMoves;save();sel=null;renderBoard();};
-$("btnClearVar").onclick=()=>{freeMoves=[];store.variations[cur.id]=[];save();sel=null;renderBoard();};
+$("btnUndo").onclick=()=>{freeMoves.pop();bs().variations[cur.id]=freeMoves;save();sel=null;renderBoard();};
+$("btnClearVar").onclick=()=>{freeMoves=[];bs().variations[cur.id]=[];save();sel=null;renderBoard();};
 $("btnBackBook").onclick=()=>{mode="book";sel=null;hideBars();renderBoard();};
 /* auto deduction heuristic */
 function evaluate(board,side){let s=0;board.forEach(q=>{let v=VAL[q.type]||0;
@@ -295,31 +329,31 @@ $("btnDPlay").onclick=()=>{if(deduceTimer){stopDeduce();return;}$("btnDPlay").te
 deduceTimer=setInterval(()=>{if(deduceStep>=deduceMoves.length){stopDeduce();return;}$("btnDNext").click();},900);};
 $("btnDStop").onclick=()=>{stopDeduce();mode="book";hideBars();renderBoard();};
 $("btnDSave").onclick=()=>{freeBaseStep=step;freeMoves=deduceMoves.slice(0,deduceStep||deduceMoves.length);
-store.variations[cur.id]=freeMoves;save();stopDeduce();mode="free";hideBars();renderBoard();};
+bs().variations[cur.id]=freeMoves;save();stopDeduce();mode="free";hideBars();renderBoard();};
 /* list */
-const chapters=[...new Set(PROBS.map(p=>p.chapter))];
-chapters.forEach(c=>{const o=document.createElement("option");o.value=c;o.textContent=c;$("chapterSel").appendChild(o);});
+function buildChapters(){const sel=$("chapterSel");sel.innerHTML='<option value="">全部章節</option>';
+[...new Set(PROBS.map(p=>p.chapter))].forEach(c=>{const o=document.createElement("option");o.value=c;o.textContent=c;sel.appendChild(o);});}
 function filtered(){const ch=$("chapterSel").value,q=$("searchBox").value.trim();
 return PROBS.filter(p=>(!ch||p.chapter===ch)&&(!q||String(p.id)===q||(p.black_player||"").includes(q)||(p.red_player||"").includes(q)||p.chapter.includes(q)));}
 function renderList(){const list=filtered();const pages=Math.max(1,Math.ceil(list.length/PER));listPage=Math.min(listPage,pages);
-$("listInfo").textContent=`共 ${list.length} 例・已打完 ${Object.keys(store.done).length} 例`;
+$("listInfo").textContent=`共 ${list.length} ${B.unit}・已打完 ${Object.keys(bs().done).length} ${B.unit}`;
 $("pageInfo").textContent=`第 ${listPage} / ${pages} 頁`;
 const box=$("plist");box.innerHTML="";
 list.slice((listPage-1)*PER,listPage*PER).forEach(p=>{const b=document.createElement("button");b.className="pitem";
-b.innerHTML=`<b>例 ${p.id}</b> ${COMP[p.id%COMP.length][0]}<br><span class="small">${p.chapter}・${p.subsection||""}</span><br>黑 ${p.black_player||"?"} 對 紅 ${p.red_player||"?"}<br>`+
+b.innerHTML=`<b>${B.unit} ${p.id}</b> ${COMP[p.id%COMP.length][0]}<br><span class="small">${p.chapter}・${p.subsection||""}${p.subtitle?"——"+p.subtitle:""}</span><br>黑 ${p.black_player||"?"} 對 紅 ${p.red_player||"?"}<br>`+
 `<span class="tag ${p.side_to_move}">${p.side_to_move==="red"?"紅先":"黑先"}</span><span class="tag">${p.result||""}</span>`+
-(p.status==="待核對"?`<span class="tag warn">待核對</span>`:"")+(store.done[p.id]?`<span class="tag done">已打完</span>`:"")+
-((store.variations[p.id]||[]).length?`<span class="tag">自己變化 ${(store.variations[p.id]).length} 著</span>`:"");
-b.onclick=()=>openProblem(p,store.cur.id===p.id?store.cur.step:0);box.appendChild(b);});}
+(p.status==="待核對"?`<span class="tag warn">待核對</span>`:"")+(bs().done[p.id]?`<span class="tag done">已打完</span>`:"")+
+((bs().variations[p.id]||[]).length?`<span class="tag">自己變化 ${(bs().variations[p.id]).length} 著</span>`:"");
+b.onclick=()=>openProblem(p,bs().cur.id===p.id?bs().cur.step:0);box.appendChild(b);});}
 $("chapterSel").onchange=()=>{listPage=1;renderList();};
 $("searchBox").oninput=()=>{listPage=1;renderList();};
 $("prevPage").onclick=()=>{if(listPage>1){listPage--;renderList();}};
 $("nextPage").onclick=()=>{listPage++;renderList();};
 /* book */
-let bookPage=Math.min(Math.max(1,store.bookPage||1),PAGES.length);
+let bookPage=1;
 function renderBook(){const pg=PAGES[bookPage-1];$("bookInfo").textContent=`第 ${bookPage} / ${PAGES.length} 頁`;
 $("pageText").style.fontSize=store.font+"px";$("pageText").textContent=pg.text||"（此頁無文字）";
-store.bookPage=bookPage;save();companion(bookPage);}
+bs().bookPage=bookPage;save();companion(bookPage);}
 $("bookPrev").onclick=()=>{if(bookPage>1){bookPage--;renderBook();}};
 $("bookNext").onclick=()=>{if(bookPage<PAGES.length){bookPage++;renderBook();}};
 $("fontMinus").onclick=()=>{store.font=Math.max(13,store.font-1);save();renderBook();};
@@ -330,7 +364,7 @@ box.textContent=hits.length?`搵到 ${hits.length} 頁：`:"搵唔到。";
 hits.forEach(p=>{const b=document.createElement("button");b.textContent="第"+p.page+"頁";b.style.margin="2px";
 b.onclick=()=>{bookPage=p.page;renderBook();};box.appendChild(b);});};
 /* init */
-soundLabel();renderList();renderBook();openProblem(cur,step);show("List");companion(cur.id);
+soundLabel();setBook(store.book||"book1",false);show("Catalog");companion(1);
 </script>
 </body>
 </html>
